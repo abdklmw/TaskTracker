@@ -1,4 +1,4 @@
-﻿@model TaskTracker.Models.TimeEntriesIndexViewModel
+@model TaskTracker.Models.TimeEntriesIndexViewModel
 @using Microsoft.AspNetCore.Mvc.Rendering
 
 @{
@@ -7,7 +7,8 @@
                      Model.PaidDateStart.HasValue || Model.PaidDateEnd.HasValue ||
                      Model.InvoiceSentDateStart.HasValue || Model.InvoiceSentDateEnd.HasValue ||
                      Model.CompletedDateStart.HasValue || Model.CompletedDateEnd.HasValue ||
-                     Model.InvoicedDateAny || Model.PaidDateAny || Model.InvoiceSentDateAny || Model.CompletedDateAny;
+                     Model.InvoicedDateAny || Model.PaidDateAny || Model.InvoiceSentDateAny || Model.CompletedDateAny ||
+                     !string.IsNullOrEmpty(Model.BillingFilter);
     var showFilterForm = hasFilters;
 }
 
@@ -35,6 +36,14 @@
                 <div class="filter-group col-md-3">
                     <label for="projectFilter" class="form-label">Filter by Projects</label>
                     <select id="projectFilter" name="projectFilter" class="form-select" multiple asp-items="@Model.ProjectFilterOptions"></select>
+                </div>
+                <div class="filter-group col-md-3">
+                    <label for="billingFilter" class="form-label">Billing Type</label>
+                    <select id="billingFilter" name="billingFilter" class="form-select">
+                        <option value="" selected="@(string.IsNullOrEmpty(Model.BillingFilter))">All</option>
+                        <option value="Billable" selected="@(Model.BillingFilter == "Billable")">Regular Billable</option>
+                        <option value="Prepaid" selected="@(Model.BillingFilter == "Prepaid")">Prepaid Hours</option>
+                    </select>
                 </div>
             </div>
             <div class="filter-form-container row g-3">

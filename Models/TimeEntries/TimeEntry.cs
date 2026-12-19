@@ -1,7 +1,9 @@
 using System;
+using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using TaskTracker.Data;
+
 namespace TaskTracker.Models.TimeEntries
 {
     public class TimeEntry
@@ -30,5 +32,7 @@ namespace TaskTracker.Models.TimeEntries
         public DateTime? InvoiceSent { get; set; }
         [Column(TypeName = "date")]
         public DateTime? PaidDate { get; set; }
+        [DisplayName("Use Prepaid Hours")]
+        public bool UsePrepaidHours { get; set; } = false;
     }
 }

@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using TaskTracker.Data;
 using TaskTracker.Models.Client;
@@ -51,7 +51,7 @@ public class ClientsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create([Bind("Name,AccountsReceivableName,Email,CC,BCC,Phone,Address,DefaultRate")] Client client)
+    public async Task<IActionResult> Create([Bind("Name,AccountsReceivableName,Email,CC,BCC,Phone,Address,DefaultRate,TrackPrepaidHours,DefaultPrepaidPackHours")] Client client)
     {
         if (ModelState.IsValid)
         {
@@ -73,7 +73,7 @@ public class ClientsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(int id, [Bind("ClientID,Name,AccountsReceivableName,Email,CC,BCC,Phone,Address,DefaultRate")] Client client)
+    public async Task<IActionResult> Edit(int id, [Bind("ClientID,Name,AccountsReceivableName,Email,CC,BCC,Phone,Address,DefaultRate,TrackPrepaidHours,DefaultPrepaidPackHours")] Client client)
     {
         if (id != client.ClientID)
         {

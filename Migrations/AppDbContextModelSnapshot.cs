@@ -281,6 +281,9 @@ namespace TaskTracker.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<decimal?>("DefaultPrepaidPackHours")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<decimal>("DefaultRate")
                         .HasColumnType("decimal(18,2)");
 
@@ -294,6 +297,9 @@ namespace TaskTracker.Migrations
 
                     b.Property<string>("Phone")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("TrackPrepaidHours")
+                        .HasColumnType("bit");
 
                     b.HasKey("ClientID");
 
@@ -450,6 +456,96 @@ namespace TaskTracker.Migrations
                     b.ToTable("InvoiceTimeEntries");
                 });
 
+            modelBuilder.Entity("TaskTracker.Models.Prepaid.PrepaidHourPack", b =>
+                {
+                    b.Property<int>("PrepaidHourPackID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("PrepaidHourPackID"));
+
+                    b.Property<int>("ClientID")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<decimal>("HoursPurchased")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("InvoiceID")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("PurchaseDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("Rate")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("PrepaidHourPackID");
+
+                    b.HasIndex("InvoiceID");
+
+                    b.HasIndex("ClientID", "PurchaseDate");
+
+                    b.ToTable("PrepaidHourPacks");
+                });
+
+            modelBuilder.Entity("TaskTracker.Models.Prepaid.PrepaidStatement", b =>
+                {
+                    b.Property<int>("PrepaidStatementID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("PrepaidStatementID"));
+
+                    b.Property<int>("ClientID")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("ClosingBalance")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("CreatedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("HoursAdded")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("HoursUsed")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<decimal>("OpeningBalance")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime?>("SentDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("StartDate")
+                        .HasColumnType("date");
+
+                    b.HasKey("PrepaidStatementID");
+
+                    b.HasIndex("ClientID", "EndDate");
+
+                    b.ToTable("PrepaidStatements");
+                });
+
             modelBuilder.Entity("TaskTracker.Models.Product.Product", b =>
                 {
                     b.Property<int>("ProductID")
@@ -587,7 +683,7 @@ namespace TaskTracker.Migrations
                             Id = 1,
                             CompanyName = "Default Company",
                             DefaultHourlyRate = 0m,
-                            InvoiceTemplate = "\r\n            <!DOCTYPE html>\r\n            <html>\r\n            <head>\r\n            <style>\r\n            body { font-family: Helvetica, Arial, sans-serif; font-size: 12px; color: #333; }\r\n            .header { overflow: auto; margin-bottom: 20px; }\r\n            .company-info { float: left; text-align: left; }\r\n            .payment-info { float: right; text-align: right; }\r\n            .title { text-align: center; font-size: 18px; font-weight: bold; margin-bottom: 20px; clear: both; }\r\n            .company-name { font-size: 1.2em; font-weight: bold; }\r\n            .client-info { margin-bottom: 20px; }\r\n            table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }\r\n            th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }\r\n            th { background-color: #f4f4f4; font-weight: bold; }\r\n            .total { text-align: right; font-size: 14px; font-weight: bold; }\r\n            .footer { margin-top: 20px; }\r\n            </style>\r\n            </head>\r\n            <body>\r\n            <div class='header'>\r\n            <div class='company-info'>\r\n            <p class='company-name'>{{CompanyName}}</p>\r\n            <p>{{AccountsReceivableAddress}}</p>\r\n            <p>{{AccountsReceivablePhone}}</p>\r\n            <p>{{AccountsReceivableEmail}}</p>\r\n            </div>\r\n            <div class='payment-info'>\r\n            <p>Payment Information</p>\r\n            <p>{{PaymentInformation}}</p>\r\n            </div>\r\n            </div>\r\n            <div class='title'>Invoice #{{InvoiceID}}</div>\r\n            <div class='client-info'>\r\n            <p>Billed To: {{ClientName}}</p>\r\n            <p>Invoice Date: {{InvoiceDate}}</p>\r\n            <p>Total Amount: ${{TotalAmount}}</p>\r\n            </div>\r\n            {{TimeEntriesTable}}\r\n            {{ExpensesTable}}\r\n            <div class='total'>Total: ${{TotalAmount}}</div>\r\n            <div class='footer'>\r\n            </div>\r\n            </body>\r\n            </html>",
+                            InvoiceTemplate = "\n            <!DOCTYPE html>\n            <html>\n            <head>\n            <style>\n            body { font-family: Helvetica, Arial, sans-serif; font-size: 12px; color: #333; }\n            .header { overflow: auto; margin-bottom: 20px; }\n            .company-info { float: left; text-align: left; }\n            .payment-info { float: right; text-align: right; }\n            .title { text-align: center; font-size: 18px; font-weight: bold; margin-bottom: 20px; clear: both; }\n            .company-name { font-size: 1.2em; font-weight: bold; }\n            .client-info { margin-bottom: 20px; }\n            table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }\n            th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }\n            th { background-color: #f4f4f4; font-weight: bold; }\n            .total { text-align: right; font-size: 14px; font-weight: bold; }\n            .footer { margin-top: 20px; }\n            </style>\n            </head>\n            <body>\n            <div class='header'>\n            <div class='company-info'>\n            <p class='company-name'>{{CompanyName}}</p>\n            <p>{{AccountsReceivableAddress}}</p>\n            <p>{{AccountsReceivablePhone}}</p>\n            <p>{{AccountsReceivableEmail}}</p>\n            </div>\n            <div class='payment-info'>\n            <p>Payment Information</p>\n            <p>{{PaymentInformation}}</p>\n            </div>\n            </div>\n            <div class='title'>Invoice #{{InvoiceID}}</div>\n            <div class='client-info'>\n            <p>Billed To: {{ClientName}}</p>\n            <p>Invoice Date: {{InvoiceDate}}</p>\n            <p>Total Amount: ${{TotalAmount}}</p>\n            </div>\n            {{TimeEntriesTable}}\n            {{ExpensesTable}}\n            <div class='total'>Total: ${{TotalAmount}}</div>\n            <div class='footer'>\n            </div>\n            </body>\n            </html>",
                             SingletonGuard = 0
                         });
                 });
@@ -629,6 +725,9 @@ namespace TaskTracker.Migrations
 
                     b.Property<DateTime>("StartDateTime")
                         .HasColumnType("datetime2");
+
+                    b.Property<bool>("UsePrepaidHours")
+                        .HasColumnType("bit");
 
                     b.Property<string>("UserId")
                         .IsRequired()
@@ -762,6 +861,35 @@ namespace TaskTracker.Migrations
                     b.Navigation("Invoice");
 
                     b.Navigation("TimeEntry");
+                });
+
+            modelBuilder.Entity("TaskTracker.Models.Prepaid.PrepaidHourPack", b =>
+                {
+                    b.HasOne("TaskTracker.Models.Client.Client", "Client")
+                        .WithMany()
+                        .HasForeignKey("ClientID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("TaskTracker.Models.Invoice.Invoice", "Invoice")
+                        .WithMany()
+                        .HasForeignKey("InvoiceID")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("Client");
+
+                    b.Navigation("Invoice");
+                });
+
+            modelBuilder.Entity("TaskTracker.Models.Prepaid.PrepaidStatement", b =>
+                {
+                    b.HasOne("TaskTracker.Models.Client.Client", "Client")
+                        .WithMany()
+                        .HasForeignKey("ClientID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Client");
                 });
 
             modelBuilder.Entity("TaskTracker.Models.Project.Project", b =>

@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.ComponentModel;
 
@@ -25,6 +25,14 @@ namespace TaskTracker.Models.Client
 
         [Column(TypeName = "decimal(18,2)"), DisplayName("Rate"), Description("Default rate for client. Project specific rate, where provided, will override.")]
         public decimal DefaultRate { get; set; }
+
+        [DisplayName("Track Prepaid Hours")]
+        public bool TrackPrepaidHours { get; set; } = false;
+
+        [Column(TypeName = "decimal(18,2)")]
+        [DisplayName("Default Prepaid Pack Hours")]
+        [Range(0.25, 9999.99, ErrorMessage = "Default Prepaid Pack Hours must be greater than 0.")]
+        public decimal? DefaultPrepaidPackHours { get; set; }
 
         [StringLength(500)]
         [DisplayName("CC Addresses")]

@@ -1,4 +1,4 @@
-﻿@using TaskTracker.Models.TimeEntries
+@using TaskTracker.Models.TimeEntries
 @model TimeEntryRowViewModel
 @{
     if (Model == null || Model.TimeEntry == null)
@@ -47,6 +47,12 @@
                         <label class="form-label">Hours Spent</label>
                         <input asp-for="@TimeEntry.HoursSpent" class="form-control hours-spent" type="number" step="0.01" name="HoursSpent" />
                         <span asp-validation-for="@TimeEntry.HoursSpent" class="text-danger"></span>
+                    </div>
+                    <div class="col-12 col-md-6 col-lg-4 d-flex align-items-end">
+                        <div class="form-check mb-2">
+                            <input type="checkbox" class="form-check-input" id="edit-use-prepaid-@TimeEntry.TimeEntryID" name="UsePrepaidHours" value="true" @(TimeEntry.UsePrepaidHours ? "checked" : "") />
+                            <label class="form-check-label" for="edit-use-prepaid-@TimeEntry.TimeEntryID">Use Prepaid Hours</label>
+                        </div>
                     </div>
                     <div class="col-12">
                         <label class="form-label">Description</label>

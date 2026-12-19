@@ -1,4 +1,4 @@
-﻿@using TaskTracker.Models.Client
+@using TaskTracker.Models.Client
 @model ClientRowViewModel
 @{
     if (Model == null || Model.Client == null)
@@ -43,6 +43,16 @@
             <div class="col-md-2">
                 <input asp-for="Client.DefaultRate" class="form-control" type="number" step="0.01" placeholder="Default Rate" />
                 <span asp-validation-for="Client.DefaultRate" class="text-danger"></span>
+            </div>
+            <div class="col-md-3 d-flex align-items-center">
+                <div class="form-check">
+                    <input asp-for="Client.TrackPrepaidHours" class="form-check-input" />
+                    <label asp-for="Client.TrackPrepaidHours" class="form-check-label">Track Prepaid Hours</label>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <input asp-for="Client.DefaultPrepaidPackHours" class="form-control" type="number" step="0.25" min="0.25" placeholder="Default Pack Hours (e.g. 7)" />
+                <span asp-validation-for="Client.DefaultPrepaidPackHours" class="text-danger"></span>
             </div>
             <div class="col-md-12">
                 <button type="submit" class="btn btn-success save-btn">Save</button>

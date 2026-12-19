@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using TaskTracker.Data;
 using TaskTracker.Models.TimeEntries;
 using System;
@@ -45,7 +45,8 @@ namespace TaskTracker.Services
             bool invoicedDateAny,
             bool paidDateAny,
             bool invoiceSentDateAny,
-            bool completedDateAny)
+            bool completedDateAny,
+            string? billingFilter = null)
         {
             IQueryable<TimeEntry> query = _context.TimeEntries
                 .Where(t => t.UserId == userId)
@@ -53,6 +54,15 @@ namespace TaskTracker.Services
                 .ThenByDescending(t => t.StartDateTime)
                 .Include(t => t.Client)
                 .Include(t => t.Project);
+
+            if (string.Equals(billingFilter, "Prepaid", StringComparison.OrdinalIgnoreCase))
+            {
+                query = query.Where(t => t.UsePrepaidHours);
+            }
+            else if (string.Equals(billingFilter, "Billable", StringComparison.OrdinalIgnoreCase))
+            {
+                query = query.Where(t => !t.UsePrepaidHours);
+            }
 
             // Apply default filter for InvoicedDate == null if no filters are set
             bool hasFilters = clientFilter != 0 ||

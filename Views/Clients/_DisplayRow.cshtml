@@ -1,4 +1,4 @@
-﻿@using TaskTracker.Models.Client
+@using TaskTracker.Models.Client
 @model ClientRowViewModel
 @{
     if (Model == null || Model.Client == null)
@@ -10,7 +10,13 @@
 <div id="display-row-@client.ClientID" class="display-mode card mb-2 @(Model.Parity)-row">
     <div class="card-body position-relative">
         <div class="row">
-            <div class="col-md-3" data-field="Name">@client.Name</div>
+            <div class="col-md-3" data-field="Name">
+                @client.Name
+                @if (client.TrackPrepaidHours)
+                {
+                    <span class="badge bg-info text-dark ms-1" title="Tracks prepaid hours">Prepaid@(client.DefaultPrepaidPackHours.HasValue ? $" ({client.DefaultPrepaidPackHours.Value:0.##}h)" : "")</span>
+                }
+            </div>
             <div class="col-md-3" data-field="AccountsReceivableName">@client.AccountsReceivableName</div>
             <div class="col-md-3" data-field="Email">@client.Email</div>
             <div class="col-md-3" data-field="CC">@client.CC</div>

@@ -1,4 +1,4 @@
-﻿using iText.Html2pdf;
+using iText.Html2pdf;
 using iText.Kernel.Pdf;
 using iText.Layout;
 using Microsoft.AspNetCore.Identity;
@@ -61,7 +61,7 @@ namespace TaskTracker.Services
             try
             {
                 var timeEntries = await _context.TimeEntries
-                    .Where(t => model.SelectedTimeEntryIDs.Contains(t.TimeEntryID))
+                    .Where(t => model.SelectedTimeEntryIDs.Contains(t.TimeEntryID) && !t.UsePrepaidHours)
                     .Include(t => t.Project)
                     .Include(t => t.Client)
                     .ToListAsync();
@@ -167,7 +167,7 @@ namespace TaskTracker.Services
             try
             {
                 var timeEntries = await _context.TimeEntries
-                    .Where(t => t.ClientID == clientId && t.InvoicedDate == null)
+                    .Where(t => t.ClientID == clientId && t.InvoicedDate == null && !t.UsePrepaidHours)
                     .Include(t => t.Project)
                     .Include(t => t.Client)
                     .Select(t => new TimeEntryViewModel
@@ -440,6 +440,14 @@ namespace TaskTracker.Services
                 {
                     expense.InvoicedDate = null;
                     expense.InvoiceSent = null;
+                }
+
+                var linkedPacks = await _context.PrepaidHourPacks
+                    .Where(p => p.InvoiceID == id)
+                    .ToListAsync();
+                foreach (var pack in linkedPacks)
+                {
+                    pack.InvoiceID = null;
                 }
 
                 _context.InvoiceTimeEntries.RemoveRange(invoice.InvoiceTimeEntries);

@@ -9,13 +9,16 @@ namespace TaskTracker.Filters
     {
         private readonly ClientService _clientService;
         private readonly IUserPreferenceService _preferenceService;
+        private readonly IPrepaidHoursService _prepaidHoursService;
 
         public GlobalClientFilter(
             ClientService clientService,
-            IUserPreferenceService preferenceService)
+            IUserPreferenceService preferenceService,
+            IPrepaidHoursService prepaidHoursService)
         {
             _clientService = clientService;
             _preferenceService = preferenceService;
+            _prepaidHoursService = prepaidHoursService;
         }
 
         public async Task OnActionExecutionAsync(
@@ -41,9 +44,11 @@ namespace TaskTracker.Filters
                 }
 
                 var clientDropdown = await _clientService.GetClientDropdownAsync(globalClientId);
+                var prepaidClientIds = await _prepaidHoursService.GetPrepaidClientIdsAsync();
 
                 controller.ViewData["GlobalClientId"] = globalClientId;
                 controller.ViewData["GlobalClientDropdown"] = clientDropdown;
+                controller.ViewData["PrepaidClientIds"] = prepaidClientIds;
                 controller.ViewData["UserInvoicesRecordLimit"] = invoicesRecordLimit;
                 controller.ViewData["UserTimeEntriesRecordLimit"] = timeEntriesRecordLimit;
                 controller.ViewData["UserExpensesRecordLimit"] = expensesRecordLimit;
@@ -52,6 +57,20 @@ namespace TaskTracker.Filters
                 {
                     var selectedItem = clientDropdown.FirstOrDefault(c => c.Value == globalClientId.ToString());
                     controller.ViewData["GlobalClientName"] = selectedItem?.Text ?? "Unknown";
+
+                    if (prepaidClientIds.Contains(globalClientId))
+                    {
+                        controller.ViewData["GlobalClientTrackPrepaid"] = true;
+                        controller.ViewData["GlobalClientPrepaidBalance"] = await _prepaidHoursService.GetBalanceAsync(globalClientId);
+                    }
+                    else
+                    {
+                        controller.ViewData["GlobalClientTrackPrepaid"] = false;
+                    }
+                }
+                else
+                {
+                    controller.ViewData["GlobalClientTrackPrepaid"] = false;
                 }
             }
 
