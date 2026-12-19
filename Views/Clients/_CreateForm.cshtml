@@ -1,4 +1,4 @@
-﻿@using TaskTracker.Models.Client
+@using TaskTracker.Models.Client
 @model Client
 @{
     var displayStyle = ViewBag.VisibleCreateForm == true ? "" : "display:none;";
@@ -47,6 +47,17 @@
                 <label asp-for="DefaultRate" class="form-label">Default Rate</label>
                 <input asp-for="DefaultRate" class="form-control" type="number" step="0.01" placeholder="Rate" />
                 <span asp-validation-for="DefaultRate" class="text-danger"></span>
+            </div>
+            <div class="col-md-3 d-flex align-items-end">
+                <div class="form-check mb-2">
+                    <input asp-for="TrackPrepaidHours" class="form-check-input" />
+                    <label asp-for="TrackPrepaidHours" class="form-check-label">Track Prepaid Hours</label>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <label asp-for="DefaultPrepaidPackHours" class="form-label">Default Prepaid Pack Hours</label>
+                <input asp-for="DefaultPrepaidPackHours" class="form-control" type="number" step="0.25" min="0.25" placeholder="e.g. 7" />
+                <span asp-validation-for="DefaultPrepaidPackHours" class="text-danger"></span>
             </div>
             <div class="col-md-12">
                 <button type="submit" class="btn btn-success create-btn">Create</button>

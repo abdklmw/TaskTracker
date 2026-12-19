@@ -1,4 +1,4 @@
-﻿@using System.Security.Claims
+@using System.Security.Claims
 @inject TaskTracker.Services.IUserService UserService
 <!DOCTYPE html>
 <html lang="en">
@@ -41,6 +41,9 @@
                             <li class="nav-item">
                                 <a class="nav-link text-dark" asp-area="" asp-controller="Invoices" asp-action="Index">Invoices</a>
                             </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-area="" asp-controller="Prepaid" asp-action="Index">Prepaid</a>
+                            </li>
                             <li class="nav-item d-flex align-items-center ms-2">
                                 <form asp-controller="ClientSelector" asp-action="SetClient" method="post"
                                       class="d-flex align-items-center" id="global-client-form">
@@ -58,6 +61,15 @@
                                         }
                                     </select>
                                 </form>
+                                @if ((bool)(ViewData["GlobalClientTrackPrepaid"] ?? false))
+                                {
+                                    decimal prepaidBal = (decimal)(ViewData["GlobalClientPrepaidBalance"] ?? 0m);
+                                    string pillClass = prepaidBal < 0m ? "bg-danger" : (prepaidBal < 2m ? "bg-warning text-dark" : "bg-success");
+                                    string pillText = prepaidBal < 0m ? $"{prepaidBal:F2} hrs" : $"{prepaidBal:F2} hrs left";
+                                    <a asp-area="" asp-controller="Prepaid" asp-action="Index"
+                                       class="badge rounded-pill @pillClass text-decoration-none ms-2"
+                                       title="Prepaid hours remaining — click to view ledger">@pillText</a>
+                                }
                             </li>
                             <li class="nav-item dropdown">
                                 <a class="nav-link dropdown-toggle text-dark" href="#" id="settingsDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">

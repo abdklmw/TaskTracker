@@ -1,0 +1,646 @@
+@using TaskTracker.Models.Invoice
+@using TaskTracker.Models.Prepaid
+@model PrepaidIndexViewModel
+@{
+    ViewData["Title"] = Model.SelectedClient != null
+        ? $"Prepaid Hours — {Model.SelectedClient.Name}"
+        : "Prepaid Hours";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="mb-0">
+        Prepaid Hours
+        @if (Model.SelectedClient != null)
+        {
+            <small class="text-muted fs-4">— @Model.SelectedClient.Name</small>
+        }
+    </h1>
+</div>
+
+@await Html.PartialAsync("~/Views/Shared/_AlertsPartial.cshtml")
+
+@if (Model.IsAllClientsMode)
+{
+    @if (!Model.ClientSummaries.Any())
+    {
+        <div class="card">
+            <div class="card-body text-center py-5">
+                <h5 class="card-title">No Clients Track Prepaid Hours Yet</h5>
+                <p class="text-muted mb-3">
+                    Enable <strong>Track Prepaid Hours</strong> on a client (or select a client from the dropdown above) to start tracking prepaid hour packs and statements.
+                </p>
+                <a asp-controller="Clients" asp-action="Index" class="btn btn-primary">Manage Clients</a>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <strong>Prepaid Clients Overview</strong>
+                <span class="text-muted small">@Model.ClientSummaries.Count client(s) tracking prepaid hours</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Client</th>
+                            <th class="text-end">Remaining Hours</th>
+                            <th class="text-end">Total Purchased</th>
+                            <th class="text-end">Total Used</th>
+                            <th class="text-center">Unpaid Pack Invoices</th>
+                            <th>Last Statement</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model.ClientSummaries)
+                        {
+                            string badgeClass = item.RemainingHours < 0m
+                                ? "bg-danger"
+                                : (item.RemainingHours < 2m ? "bg-warning text-dark" : "bg-success");
+                            <tr>
+                                <td class="fw-semibold">@item.ClientName</td>
+                                <td class="text-end">
+                                    <span class="badge rounded-pill @badgeClass fs-6">@item.RemainingHours.ToString("F2") hrs</span>
+                                </td>
+                                <td class="text-end">@item.TotalPurchased.ToString("F2")</td>
+                                <td class="text-end">@item.TotalUsed.ToString("F2")</td>
+                                <td class="text-center">
+                                    @if (item.UnpaidPackInvoiceCount > 0)
+                                    {
+                                        <span class="badge bg-warning text-dark">@item.UnpaidPackInvoiceCount unpaid</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">None</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (item.LastStatementEndDate.HasValue)
+                                    {
+                                        <span>Through @item.LastStatementEndDate.Value.ToString("MMM dd, yyyy")</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">Never</span>
+                                    }
+                                </td>
+                                <td class="text-end">
+                                    <form asp-action="SelectClient" method="post" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="clientId" value="@item.ClientID" />
+                                        <button type="submit" class="btn btn-sm btn-primary">Open Ledger</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+}
+else if (!Model.ClientTracksPrepaid && Model.SelectedClient != null)
+{
+    <div class="card">
+        <div class="card-body py-4">
+            <h5 class="card-title">Prepaid Hours Tracking Is Not Enabled for @Model.SelectedClient.Name</h5>
+            <p class="text-muted">
+                Enable prepaid hours tracking for this client to record prepaid hour packs, automatically deduct prepaid time entries, and send prepaid hours statements.
+            </p>
+            <form asp-action="EnableForClient" method="post" class="row g-2 align-items-end">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="clientId" value="@Model.SelectedClient.ClientID" />
+                <div class="col-auto">
+                    <label for="defaultPackHours" class="form-label mb-1">Default Pack Hours</label>
+                    <input type="number" step="0.25" min="0.25" class="form-control" id="defaultPackHours"
+                           name="defaultPackHours" value="@(Model.SelectedClient.DefaultPrepaidPackHours ?? 7m)" style="width: 140px;" />
+                </div>
+                <div class="col-auto">
+                    <button type="submit" class="btn btn-success">Enable Prepaid Tracking</button>
+                    <a asp-controller="Clients" asp-action="Index" class="btn btn-outline-secondary ms-1">Edit in Clients</a>
+                </div>
+            </form>
+        </div>
+    </div>
+}
+else if (Model.SelectedClient != null && Model.Summary != null && Model.Ledger != null)
+{
+    var summary = Model.Summary;
+    var ledger = Model.Ledger;
+    string remCardClass = summary.RemainingHours < 0m
+        ? "border-danger text-danger"
+        : (summary.RemainingHours < 2m ? "border-warning text-warning-emphasis" : "border-success text-success");
+
+    <!-- 1. Summary Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+            <div class="card h-100 @remCardClass">
+                <div class="card-body">
+                    <div class="text-muted small text-uppercase">Remaining Hours</div>
+                    <div class="fs-2 fw-bold">@summary.RemainingHours.ToString("F2")</div>
+                    <div class="small">
+                        @if (summary.RemainingHours < 0m)
+                        {
+                            <span>Overrun by @Math.Abs(summary.RemainingHours).ToString("F2") hrs</span>
+                        }
+                        else if (summary.RemainingHours < 2m)
+                        {
+                            <span>Running low</span>
+                        }
+                        else
+                        {
+                            <span>Available balance</span>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card h-100">
+                <div class="card-body">
+                    <div class="text-muted small text-uppercase">Total Purchased</div>
+                    <div class="fs-2 fw-bold">@summary.TotalPurchased.ToString("F2")</div>
+                    <div class="small text-muted">Across @Model.Packs.Count pack(s)</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card h-100">
+                <div class="card-body">
+                    <div class="text-muted small text-uppercase">Total Used</div>
+                    <div class="fs-2 fw-bold">@summary.TotalUsed.ToString("F2")</div>
+                    <div class="small text-muted">Prepaid time entries</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card h-100">
+                <div class="card-body">
+                    <div class="text-muted small text-uppercase">Unpaid Pack Invoices</div>
+                    <div class="fs-2 fw-bold">@summary.UnpaidPackInvoiceCount</div>
+                    <div class="small text-muted">
+                        @if (summary.LastStatementEndDate.HasValue)
+                        {
+                            <span>Last stmt: @summary.LastStatementEndDate.Value.ToString("MMM dd, yyyy")</span>
+                        }
+                        else
+                        {
+                            <span>No statements yet</span>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. Add Pack / Opening Balance -->
+    <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <strong>Add Prepaid Pack / Opening Balance</strong>
+            <div class="form-check form-switch mb-0">
+                <input class="form-check-input" type="checkbox" id="opening-balance-toggle" />
+                <label class="form-check-label small" for="opening-balance-toggle">Opening Balance / Adjustment</label>
+            </div>
+        </div>
+        <div class="card-body">
+            <form asp-action="AddPack" method="post" id="add-pack-form">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="ClientID" value="@Model.NewPack.ClientID" />
+                <input type="hidden" name="IsOpeningBalance" id="pack-is-opening" value="false" />
+                <div class="row g-3">
+                    <div class="col-md-2">
+                        <label for="pack-date" class="form-label">Date</label>
+                        <input type="date" id="pack-date" name="PurchaseDate" class="form-control"
+                               value="@Model.NewPack.PurchaseDate.ToString("yyyy-MM-dd")" required />
+                    </div>
+                    <div class="col-md-2">
+                        <label for="pack-hours" class="form-label">Hours</label>
+                        <input type="number" step="0.25" id="pack-hours" name="HoursPurchased" class="form-control"
+                               value="@Model.NewPack.HoursPurchased.ToString("0.##")" required />
+                    </div>
+                    <div class="col-md-2">
+                        <label for="pack-rate" class="form-label">Rate ($/hr)</label>
+                        <input type="number" step="0.01" min="0" id="pack-rate" name="Rate" class="form-control"
+                               value="@Model.NewPack.Rate.ToString("F2")" required />
+                    </div>
+                    <div class="col-md-6">
+                        <label for="pack-description" class="form-label">Description</label>
+                        <input type="text" id="pack-description" name="Description" class="form-control"
+                               value="@Model.NewPack.Description" maxlength="500" required />
+                    </div>
+                    <div class="col-md-6">
+                        <label for="pack-notes" class="form-label">Notes (optional)</label>
+                        <input type="text" id="pack-notes" name="Notes" class="form-control"
+                               placeholder="Internal notes" maxlength="1000" />
+                    </div>
+                    <div class="col-md-3 d-flex align-items-end">
+                        <div class="form-check mb-2">
+                            <input type="checkbox" class="form-check-input" id="pack-create-invoice"
+                                   name="CreateInvoice" value="true" checked />
+                            <label class="form-check-label" for="pack-create-invoice">Create Draft Invoice</label>
+                        </div>
+                    </div>
+                    <div class="col-md-3 d-flex align-items-end justify-content-md-end">
+                        <button type="submit" class="btn btn-success w-100 w-md-auto">Add Pack</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 3. Ledger & Statement -->
+    <div class="card mb-4">
+        <div class="card-header">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <strong>Ledger &amp; Prepaid Statement</strong>
+                <div class="btn-group btn-group-sm" role="group" aria-label="Date range presets">
+                    <a asp-action="Index" asp-route-clientId="@Model.SelectedClient.ClientID" asp-route-preset="since_last"
+                       class="btn @(Model.ActivePreset == "since_last" ? "btn-primary" : "btn-outline-primary")">Since Last Statement</a>
+                    <a asp-action="Index" asp-route-clientId="@Model.SelectedClient.ClientID" asp-route-preset="this_month"
+                       class="btn @(Model.ActivePreset == "this_month" ? "btn-primary" : "btn-outline-primary")">This Month</a>
+                    <a asp-action="Index" asp-route-clientId="@Model.SelectedClient.ClientID" asp-route-preset="last_month"
+                       class="btn @(Model.ActivePreset == "last_month" ? "btn-primary" : "btn-outline-primary")">Last Month</a>
+                    <a asp-action="Index" asp-route-clientId="@Model.SelectedClient.ClientID" asp-route-preset="last_30"
+                       class="btn @(Model.ActivePreset == "last_30" ? "btn-primary" : "btn-outline-primary")">Last 30 Days</a>
+                    <a asp-action="Index" asp-route-clientId="@Model.SelectedClient.ClientID" asp-route-preset="all_time"
+                       class="btn @(Model.ActivePreset == "all_time" ? "btn-primary" : "btn-outline-primary")">All Time</a>
+                </div>
+            </div>
+        </div>
+        <div class="card-body">
+            <!-- Custom Date Range Filter -->
+            <form asp-action="Index" method="get" class="row g-2 align-items-end mb-3">
+                <input type="hidden" name="clientId" value="@Model.SelectedClient.ClientID" />
+                <input type="hidden" name="preset" value="custom" />
+                <div class="col-auto">
+                    <label for="ledger-start" class="form-label small mb-1">Start Date</label>
+                    <input type="date" id="ledger-start" name="startDate" class="form-control form-control-sm"
+                           value="@(Model.StartDate?.ToString("yyyy-MM-dd"))" />
+                </div>
+                <div class="col-auto">
+                    <label for="ledger-end" class="form-label small mb-1">End Date</label>
+                    <input type="date" id="ledger-end" name="endDate" class="form-control form-control-sm"
+                           value="@(Model.EndDate?.ToString("yyyy-MM-dd"))" />
+                </div>
+                <div class="col-auto">
+                    <button type="submit" class="btn btn-sm btn-secondary">Apply Dates</button>
+                </div>
+            </form>
+
+            <!-- Ledger Table -->
+            <div class="table-responsive mb-3">
+                <table class="table table-sm table-bordered align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 110px;">Date</th>
+                            <th style="width: 95px;">Type</th>
+                            <th>Description</th>
+                            <th class="text-end" style="width: 100px;">Hours</th>
+                            <th class="text-end" style="width: 120px;">Remaining</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr class="table-secondary">
+                            <td>@(Model.StartDate?.ToString("yyyy-MM-dd") ?? "-")</td>
+                            <td><span class="badge bg-secondary">Opening</span></td>
+                            <td class="fw-semibold">Opening Balance</td>
+                            <td class="text-end">-</td>
+                            <td class="text-end fw-bold @(ledger.OpeningBalance < 0 ? "text-danger" : "")">@ledger.OpeningBalance.ToString("F2")</td>
+                        </tr>
+                        @if (!ledger.Rows.Any())
+                        {
+                            <tr>
+                                <td colspan="5" class="text-center text-muted fst-italic py-3">
+                                    No prepaid hours activity in this date range.
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var row in ledger.Rows)
+                            {
+                                <tr>
+                                    <td class="text-nowrap">@row.Date.ToString("yyyy-MM-dd")</td>
+                                    <td>
+                                        @if (row.Type == "Pack")
+                                        {
+                                            <span class="badge bg-success">Pack</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-info text-dark">Time</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        @if (!string.IsNullOrWhiteSpace(row.ProjectName))
+                                        {
+                                            <strong>@row.ProjectName:</strong>
+                                        }
+                                        @row.Description
+                                        @if (row.InvoiceID.HasValue)
+                                        {
+                                            <a asp-controller="Invoices" asp-action="Details" asp-route-id="@row.InvoiceID.Value"
+                                               class="badge bg-light text-dark border text-decoration-none ms-1">Invoice #@row.InvoiceID.Value</a>
+                                        }
+                                    </td>
+                                    <td class="text-end text-nowrap @(row.HoursDelta >= 0 ? "text-success fw-semibold" : "")">
+                                        @(row.HoursDelta >= 0 ? "+" : "")@row.HoursDelta.ToString("F2")
+                                    </td>
+                                    <td class="text-end text-nowrap @(row.RunningBalance < 0 ? "text-danger fw-semibold" : "")">
+                                        @row.RunningBalance.ToString("F2")
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr class="table-light fw-bold">
+                            <td colspan="3">
+                                Closing Balance
+                                <span class="text-muted fw-normal small ms-2">
+                                    (+@ledger.HoursAdded.ToString("F2") added / -@ledger.HoursUsed.ToString("F2") used)
+                                </span>
+                            </td>
+                            <td class="text-end">
+                                @{
+                                    decimal netDelta = ledger.HoursAdded - ledger.HoursUsed;
+                                }
+                                @(netDelta >= 0 ? "+" : "")@netDelta.ToString("F2")
+                            </td>
+                            <td class="text-end @(ledger.ClosingBalance < 0 ? "text-danger" : "text-success")">
+                                @ledger.ClosingBalance.ToString("F2") hrs
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <!-- Statement Actions -->
+            <form asp-action="SendStatement" method="post" class="row g-2 align-items-end" id="statement-action-form">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="clientId" value="@Model.SelectedClient.ClientID" />
+                <input type="hidden" name="startDate" value="@(Model.StartDate?.ToString("yyyy-MM-dd"))" />
+                <input type="hidden" name="endDate" value="@(Model.EndDate?.ToString("yyyy-MM-dd"))" />
+                <div class="col-md-6">
+                    <label for="statement-notes" class="form-label small mb-1">Statement Notes (optional)</label>
+                    <input type="text" id="statement-notes" name="notes" class="form-control form-control-sm"
+                           placeholder="Optional note shown at bottom of statement PDF" maxlength="1000" />
+                </div>
+                <div class="col-md-6 d-flex flex-wrap gap-2 justify-content-md-end">
+                    <button type="button" id="preview-statement-btn" class="btn btn-outline-primary btn-sm">
+                        Preview PDF
+                    </button>
+                    <button type="submit" name="sendEmail" value="false" class="btn btn-outline-secondary btn-sm">
+                        Save &amp; Download PDF
+                    </button>
+                    <button type="submit" name="sendEmail" value="true" class="btn btn-primary btn-sm"
+                            onclick="return confirm('Save this statement and email the PDF to @Model.SelectedClient.Email?');">
+                        Save &amp; Send Statement
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 4. Purchased Packs -->
+    <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <strong>Purchased Packs &amp; Adjustments</strong>
+            <span class="text-muted small">@Model.Packs.Count total</span>
+        </div>
+        @if (!Model.Packs.Any())
+        {
+            <div class="card-body text-muted">No prepaid packs recorded yet for this client.</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Date</th>
+                            <th>Description</th>
+                            <th class="text-end">Hours</th>
+                            <th class="text-end">Rate</th>
+                            <th class="text-end">Total</th>
+                            <th>Invoice</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var pack in Model.Packs)
+                        {
+                            <tr>
+                                <td class="text-nowrap">@pack.PurchaseDate.ToString("yyyy-MM-dd")</td>
+                                <td>
+                                    @pack.Description
+                                    @if (!string.IsNullOrWhiteSpace(pack.Notes))
+                                    {
+                                        <div class="small text-muted">@pack.Notes</div>
+                                    }
+                                </td>
+                                <td class="text-end @(pack.HoursPurchased >= 0 ? "text-success" : "text-danger") fw-semibold">
+                                    @(pack.HoursPurchased >= 0 ? "+" : "")@pack.HoursPurchased.ToString("F2")
+                                </td>
+                                <td class="text-end">$@pack.Rate.ToString("N2")</td>
+                                <td class="text-end">$@pack.TotalAmount.ToString("N2")</td>
+                                <td>
+                                    @if (pack.Invoice != null)
+                                    {
+                                        string invBadge = pack.Invoice.Status switch
+                                        {
+                                            InvoiceStatus.Paid => "bg-success",
+                                            InvoiceStatus.Sent => "bg-primary",
+                                            InvoiceStatus.Canceled => "bg-secondary",
+                                            _ => "bg-warning text-dark"
+                                        };
+                                        <a asp-controller="Invoices" asp-action="Details" asp-route-id="@pack.InvoiceID"
+                                           class="badge @invBadge text-decoration-none">
+                                            #@pack.InvoiceID (@pack.Invoice.Status)
+                                        </a>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small">None</span>
+                                    }
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary edit-pack-btn"
+                                            data-bs-toggle="collapse" data-bs-target="#edit-pack-@pack.PrepaidHourPackID">
+                                        Edit
+                                    </button>
+                                    <form asp-action="DeletePack" method="post" class="d-inline"
+                                          onsubmit="return confirm('Delete this prepaid pack? Any linked invoice will remain intact.');">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@pack.PrepaidHourPackID" />
+                                        <input type="hidden" name="clientId" value="@pack.ClientID" />
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            <tr class="collapse" id="edit-pack-@pack.PrepaidHourPackID">
+                                <td colspan="7" class="bg-light">
+                                    <form asp-action="EditPack" method="post" class="row g-2 align-items-end p-2">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="PrepaidHourPackID" value="@pack.PrepaidHourPackID" />
+                                        <input type="hidden" name="ClientID" value="@pack.ClientID" />
+                                        <div class="col-md-2">
+                                            <label class="form-label small mb-1">Date</label>
+                                            <input type="date" name="PurchaseDate" class="form-control form-control-sm"
+                                                   value="@pack.PurchaseDate.ToString("yyyy-MM-dd")" required />
+                                        </div>
+                                        <div class="col-md-2">
+                                            <label class="form-label small mb-1">Hours</label>
+                                            <input type="number" step="0.25" name="HoursPurchased" class="form-control form-control-sm"
+                                                   value="@pack.HoursPurchased.ToString("0.##")" required />
+                                        </div>
+                                        <div class="col-md-2">
+                                            <label class="form-label small mb-1">Rate</label>
+                                            <input type="number" step="0.01" min="0" name="Rate" class="form-control form-control-sm"
+                                                   value="@pack.Rate.ToString("F2")" required />
+                                        </div>
+                                        <div class="col-md-3">
+                                            <label class="form-label small mb-1">Description</label>
+                                            <input type="text" name="Description" class="form-control form-control-sm"
+                                                   value="@pack.Description" maxlength="500" required />
+                                        </div>
+                                        <div class="col-md-2">
+                                            <label class="form-label small mb-1">Notes</label>
+                                            <input type="text" name="Notes" class="form-control form-control-sm"
+                                                   value="@pack.Notes" maxlength="1000" />
+                                        </div>
+                                        <div class="col-md-1">
+                                            <button type="submit" class="btn btn-sm btn-success w-100">Save</button>
+                                        </div>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+
+    <!-- 5. Past Statements -->
+    <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <strong>Past Statements</strong>
+            <span class="text-muted small">@Model.Statements.Count statement(s)</span>
+        </div>
+        @if (!Model.Statements.Any())
+        {
+            <div class="card-body text-muted">No prepaid statements have been generated yet.</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Period</th>
+                            <th class="text-end">Opening</th>
+                            <th class="text-end">Added</th>
+                            <th class="text-end">Used</th>
+                            <th class="text-end">Closing</th>
+                            <th>Status</th>
+                            <th class="text-end">PDF</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var stmt in Model.Statements)
+                        {
+                            <tr>
+                                <td class="text-nowrap">
+                                    @stmt.StartDate.ToString("MMM dd, yyyy") &ndash; @stmt.EndDate.ToString("MMM dd, yyyy")
+                                    @if (!string.IsNullOrWhiteSpace(stmt.Notes))
+                                    {
+                                        <div class="small text-muted">@stmt.Notes</div>
+                                    }
+                                </td>
+                                <td class="text-end">@stmt.OpeningBalance.ToString("F2")</td>
+                                <td class="text-end text-success">+@stmt.HoursAdded.ToString("F2")</td>
+                                <td class="text-end">-@stmt.HoursUsed.ToString("F2")</td>
+                                <td class="text-end fw-semibold @(stmt.ClosingBalance < 0 ? "text-danger" : "")">@stmt.ClosingBalance.ToString("F2")</td>
+                                <td>
+                                    @if (stmt.SentDate.HasValue)
+                                    {
+                                        <span class="badge bg-success">Sent @stmt.SentDate.Value.ToString("MMM dd, yyyy")</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary">Saved @stmt.CreatedDate.ToString("MMM dd, yyyy")</span>
+                                    }
+                                </td>
+                                <td class="text-end">
+                                    <a asp-action="DownloadStatementPdf" asp-route-id="@stmt.PrepaidStatementID"
+                                       class="btn btn-sm btn-outline-primary">Download PDF</a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+}
+
+@section Scripts {
+    <script>
+        (function () {
+            var toggle = document.getElementById('opening-balance-toggle');
+            if (toggle) {
+                var rateInput = document.getElementById('pack-rate');
+                var descInput = document.getElementById('pack-description');
+                var createInvCb = document.getElementById('pack-create-invoice');
+                var isOpeningInput = document.getElementById('pack-is-opening');
+
+                var defaultRate = rateInput ? rateInput.value : '0.00';
+                var defaultDesc = descInput ? descInput.value : '';
+
+                toggle.addEventListener('change', function () {
+                    if (toggle.checked) {
+                        if (rateInput) rateInput.value = '0.00';
+                        if (descInput) descInput.value = 'Opening Balance';
+                        if (createInvCb) {
+                            createInvCb.checked = false;
+                            createInvCb.disabled = true;
+                        }
+                        if (isOpeningInput) isOpeningInput.value = 'true';
+                    } else {
+                        if (rateInput) rateInput.value = defaultRate;
+                        if (descInput) descInput.value = defaultDesc;
+                        if (createInvCb) {
+                            createInvCb.disabled = false;
+                            createInvCb.checked = true;
+                        }
+                        if (isOpeningInput) isOpeningInput.value = 'false';
+                    }
+                });
+            }
+
+            var previewBtn = document.getElementById('preview-statement-btn');
+            if (previewBtn) {
+                previewBtn.addEventListener('click', function () {
+                    var form = document.getElementById('statement-action-form');
+                    if (!form) return;
+                    var clientId = form.querySelector('input[name="clientId"]').value;
+                    var startDate = form.querySelector('input[name="startDate"]').value;
+                    var endDate = form.querySelector('input[name="endDate"]').value;
+                    var notes = document.getElementById('statement-notes').value;
+
+                    var params = new URLSearchParams();
+                    params.set('clientId', clientId);
+                    if (startDate) params.set('startDate', startDate);
+                    if (endDate) params.set('endDate', endDate);
+                    if (notes) params.set('notes', notes);
+
+                    var baseUrl = '@Url.Action("PreviewStatementPdf", "Prepaid")';
+                    window.open(baseUrl + '?' + params.toString(), '_blank');
+                });
+            }
+        })();
+    </script>
+}

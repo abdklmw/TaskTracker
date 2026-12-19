@@ -1,4 +1,4 @@
-﻿@using TaskTracker.Models.TimeEntries
+@using TaskTracker.Models.TimeEntries
 @model RunningTimerViewModel
 <h2>Running timer(s)</h2>
 @if (Model != null && Model.TimeEntries.Any())
@@ -12,7 +12,13 @@
                     <div class="card-body">
                         <div class="row">
                             <div class="col-8">
-                                <h5 class="card-title">@timeEntry.Client?.Name</h5>
+                                <h5 class="card-title">
+                                    @timeEntry.Client?.Name
+                                    @if (timeEntry.UsePrepaidHours)
+                                    {
+                                        <span class="badge bg-info text-dark ms-1">Prepaid</span>
+                                    }
+                                </h5>
                                 <p class="card-text"><strong>Project:</strong> @timeEntry.Project?.Name</p>
                             </div>
                             <div class="col-4">

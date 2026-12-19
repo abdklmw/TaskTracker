@@ -1,10 +1,11 @@
-﻿using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using TaskTracker.Models;
 using TaskTracker.Models.Client;
 using TaskTracker.Models.Expense;
 using TaskTracker.Models.Invoice;
+using TaskTracker.Models.Prepaid;
 using TaskTracker.Models.Product;
 using TaskTracker.Models.Project;
 using TaskTracker.Models.TimeEntries;
@@ -28,6 +29,8 @@ namespace TaskTracker.Data
         public DbSet<InvoiceExpense> InvoiceExpenses { get; set; }
         public DbSet<Settings> Settings { get; set; }
         public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }
+        public DbSet<PrepaidHourPack> PrepaidHourPacks { get; set; }
+        public DbSet<PrepaidStatement> PrepaidStatements { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -97,6 +100,33 @@ namespace TaskTracker.Data
                 .WithMany(p => p.InvoiceProducts)
                 .HasForeignKey(ip => ip.ProductID)
                 .OnDelete(DeleteBehavior.NoAction);
+
+            // PrepaidHourPack relationships
+            // Use NoAction on Invoice FK to avoid SQL Server multiple cascade paths (Client -> Invoice -> PrepaidHourPack vs Client -> PrepaidHourPack)
+            modelBuilder.Entity<PrepaidHourPack>()
+                .HasOne(p => p.Client)
+                .WithMany()
+                .HasForeignKey(p => p.ClientID)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<PrepaidHourPack>()
+                .HasOne(p => p.Invoice)
+                .WithMany()
+                .HasForeignKey(p => p.InvoiceID)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            modelBuilder.Entity<PrepaidHourPack>()
+                .HasIndex(p => new { p.ClientID, p.PurchaseDate });
+
+            // PrepaidStatement relationships
+            modelBuilder.Entity<PrepaidStatement>()
+                .HasOne(s => s.Client)
+                .WithMany()
+                .HasForeignKey(s => s.ClientID)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<PrepaidStatement>()
+                .HasIndex(s => new { s.ClientID, s.EndDate });
 
             // Configure Settings entity
             // Seed a default Settings record

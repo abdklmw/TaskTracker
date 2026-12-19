@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using TaskTracker.Data;
@@ -52,7 +52,8 @@ namespace TaskTracker.Controllers
             bool invoicedDateAny = false,
             bool paidDateAny = false,
             bool invoiceSentDateAny = false,
-            bool completedDateAny = false)
+            bool completedDateAny = false,
+            string? billingFilter = null)
         {
             var userId = _userManager.GetUserId(User);
             if (string.IsNullOrEmpty(userId))
@@ -117,7 +118,7 @@ namespace TaskTracker.Controllers
                 invoicedDateStart, invoicedDateEnd, paidDateStart, paidDateEnd,
                 invoiceSentDateStart, invoiceSentDateEnd,
                 completedDateStart, completedDateEnd,
-                invoicedDateAny, paidDateAny, invoiceSentDateAny, completedDateAny);
+                invoicedDateAny, paidDateAny, invoiceSentDateAny, completedDateAny, billingFilter);
 
             var viewModel = new TimeEntriesIndexViewModel
             {
@@ -143,6 +144,7 @@ namespace TaskTracker.Controllers
                 PaidDateAny = paidDateAny,
                 InvoiceSentDateAny = invoiceSentDateAny,
                 CompletedDateAny = completedDateAny,
+                BillingFilter = billingFilter ?? "",
                 RouteValues = new Dictionary<string, string>
                 {
                     { "recordLimit", recordLimit.ToString() },
@@ -158,7 +160,8 @@ namespace TaskTracker.Controllers
                     { "invoicedDateAny", invoicedDateAny.ToString().ToLower() },
                     { "paidDateAny", paidDateAny.ToString().ToLower() },
                     { "invoiceSentDateAny", invoiceSentDateAny.ToString().ToLower() },
-                    { "completedDateAny", completedDateAny.ToString().ToLower() }
+                    { "completedDateAny", completedDateAny.ToString().ToLower() },
+                    { "billingFilter", billingFilter ?? "" }
                 }
             };
 
@@ -209,7 +212,7 @@ namespace TaskTracker.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create([Bind("ClientID,ProjectID,Description,StartDateTime,EndDateTime,HoursSpent")] TimeEntry timeEntry, string? action)
+        public async Task<IActionResult> Create([Bind("ClientID,ProjectID,Description,StartDateTime,EndDateTime,HoursSpent,UsePrepaidHours")] TimeEntry timeEntry, string? action)
         {
             var userId = _userManager.GetUserId(User);
             if (string.IsNullOrEmpty(userId))
@@ -308,7 +311,7 @@ namespace TaskTracker.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> StartTimer([Bind("ClientID,ProjectID,Description")] TimeEntry timeEntry)
+        public async Task<IActionResult> StartTimer([Bind("ClientID,ProjectID,Description,UsePrepaidHours")] TimeEntry timeEntry)
         {
             var userId = _userManager.GetUserId(User);
             if (string.IsNullOrEmpty(userId))
@@ -446,7 +449,7 @@ namespace TaskTracker.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, [Bind("TimeEntryID,UserId,ClientID,ProjectID,Description,StartDateTime,EndDateTime,HoursSpent")] TimeEntry timeEntry)
+        public async Task<IActionResult> Edit(int id, [Bind("TimeEntryID,UserId,ClientID,ProjectID,Description,StartDateTime,EndDateTime,HoursSpent,UsePrepaidHours")] TimeEntry timeEntry)
         {
             if (id != timeEntry.TimeEntryID)
             {

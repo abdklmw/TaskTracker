@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using System;
 using System.Collections.Generic;
 
@@ -35,5 +35,6 @@ namespace TaskTracker.Models
         public bool PaidDateAny { get; set; } = false;
         public bool InvoiceSentDateAny { get; set; } = false;
         public bool CompletedDateAny { get; set; } = false;
+        public string BillingFilter { get; set; } = "";
     }
 }

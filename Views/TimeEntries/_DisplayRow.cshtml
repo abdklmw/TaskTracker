@@ -1,4 +1,4 @@
-﻿@using TaskTracker.Models.TimeEntries
+@using TaskTracker.Models.TimeEntries
 @model TimeEntryRowViewModel
 @{
     if (Model == null || Model.TimeEntry == null)
@@ -16,7 +16,13 @@
 <div id="display-row-@timeEntry.TimeEntryID" class="display-mode card mb-2 @(Model.Parity)-row">
     <div class="card-body position-relative">
         <div class="row">
-            <div class="col-md-2" data-field="Status">@status</div>
+            <div class="col-md-2" data-field="Status">
+                @status
+                @if (timeEntry.UsePrepaidHours)
+                {
+                    <span class="badge bg-info text-dark ms-1">Prepaid</span>
+                }
+            </div>
             <div class="col-md-2" data-field="Project">@timeEntry.Project?.Name</div>
             <div class="col-md-2" data-field="StartDateTime">@startLocal.ToString("g")</div>
             <div class="col-md-2" data-field="EndDateTime">@(endLocal.HasValue? endLocal.Value.ToString("g") : "")</div>
@@ -37,6 +43,7 @@
                             <input type="hidden" name="ClientID" value="@timeEntry.ClientID" />
                             <input type="hidden" name="ProjectID" value="@timeEntry.ProjectID" />
                             <input type="hidden" name="Description" value="@timeEntry.Description" />
+                            <input type="hidden" name="UsePrepaidHours" value="@(timeEntry.UsePrepaidHours ? "true" : "false")" />
                             <button type="submit" class="dropdown-item start-timer-item">
                                 Start New Timer
                             </button>

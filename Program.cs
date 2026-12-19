@@ -75,6 +75,9 @@ builder.Services.AddScoped<ProductService>();
 // Register InvoiceService
 builder.Services.AddScoped<IInvoiceService, InvoiceService>();
 
+// Register PrepaidHoursService
+builder.Services.AddScoped<IPrepaidHoursService, PrepaidHoursService>();
+
 // Register TimeEntryService
 builder.Services.AddScoped<TimeEntryService>();
 
