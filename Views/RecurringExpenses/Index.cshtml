@@ -1,0 +1,345 @@
+@using TaskTracker.Models.Expense
+@model RecurringExpensesIndexViewModel
+@{
+    ViewData["Title"] = "Recurring Expenses";
+    int globalClientId = (int)(ViewData["GlobalClientId"] ?? 0);
+    var today = DateTime.Today;
+}
+
+@await Html.PartialAsync("~/Views/Shared/_AlertsPartial.cshtml")
+
+<!-- Expenses / Recurring Schedules tabs -->
+<ul class="nav nav-tabs mb-3">
+    <li class="nav-item">
+        <a class="nav-link" asp-controller="Expenses" asp-action="Index">Expenses</a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link active" asp-controller="RecurringExpenses" asp-action="Index">Recurring Schedules</a>
+    </li>
+</ul>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h1 class="mb-0">
+            Recurring Expenses
+            @if (globalClientId != 0 && !string.IsNullOrWhiteSpace(Model.ClientName))
+            {
+                <small class="text-muted fs-4">— @Model.ClientName</small>
+            }
+        </h1>
+        <div class="text-muted small mt-1">
+            <span class="me-3"><strong>Active:</strong> @Model.ActiveCount</span>
+            <span class="me-3"><strong>Paused:</strong> @Model.PausedCount</span>
+            <span>
+                <strong>Due now:</strong>
+                <span class="@(Model.DueCount > 0 ? "text-danger fw-semibold" : "")">@Model.DueCount</span>
+            </span>
+        </div>
+    </div>
+    <div class="d-flex gap-2">
+        <form asp-action="GenerateDue" method="post" class="d-inline">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn btn-outline-primary">
+                Generate Due Now
+                @if (Model.DueCount > 0)
+                {
+                    <span class="badge bg-danger ms-1">@Model.DueCount</span>
+                }
+            </button>
+        </form>
+        <button type="button" class="btn btn-primary" data-bs-toggle="collapse" data-bs-target="#add-recurring-card">
+            Add Recurring Schedule
+        </button>
+    </div>
+</div>
+
+<!-- Add Recurring Expense Form -->
+<div class="collapse @(Model.Schedules.Any() ? "" : "show") mb-4" id="add-recurring-card">
+    <div class="card">
+        <div class="card-header">
+            <strong>Add Recurring Expense Schedule</strong>
+        </div>
+        <div class="card-body">
+            <form asp-action="Create" method="post" id="create-recurring-form">
+                @Html.AntiForgeryToken()
+                <div class="row g-3">
+                    @if (globalClientId != 0)
+                    {
+                        <div class="col-md-4">
+                            <label class="form-label">Client</label>
+                            <input type="text" class="form-control" value="@Model.ClientName" readonly />
+                            <input type="hidden" name="ClientID" value="@globalClientId" />
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="col-md-4">
+                            <label for="rec-client" class="form-label">Client</label>
+                            <select id="rec-client" name="ClientID" class="form-select" asp-items="@ViewBag.ClientList" required></select>
+                        </div>
+                    }
+                    <div class="col-md-4">
+                        <label for="rec-product" class="form-label">Product</label>
+                        <select id="rec-product" name="ProductID" class="form-select" required>
+                            <option value="">Select a product</option>
+                            @foreach (var product in ViewBag.ProductList)
+                            {
+                                <option value="@product.ProductID"
+                                        data-sku="@product.ProductSku"
+                                        data-name="@product.Name"
+                                        data-price="@product.UnitPrice.ToString("F2")">
+                                    @product.ProductSku@(!string.IsNullOrWhiteSpace((string)product.Name) ? $" - {product.Name}" : "")
+                                </option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="rec-description" class="form-label">Description</label>
+                        <input type="text" id="rec-description" name="Description" class="form-control"
+                               placeholder="e.g. Annual Website Hosting" maxlength="500" required />
+                    </div>
+                    <div class="col-md-2">
+                        <label for="rec-unit-amount" class="form-label">Unit Price ($)</label>
+                        <input type="number" step="0.01" id="rec-unit-amount" name="UnitAmount" class="form-control"
+                               placeholder="0.00" required />
+                    </div>
+                    <div class="col-md-2">
+                        <label for="rec-quantity" class="form-label">Quantity</label>
+                        <input type="number" step="0.01" min="0.01" id="rec-quantity" name="Quantity" class="form-control"
+                               value="1" required />
+                    </div>
+                    <div class="col-md-2">
+                        <label for="rec-frequency" class="form-label">Frequency</label>
+                        <select id="rec-frequency" name="Frequency" class="form-select">
+                            <option value="Yearly" selected>Yearly</option>
+                            <option value="Quarterly">Quarterly</option>
+                            <option value="Monthly">Monthly</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label for="rec-interval" class="form-label">Every</label>
+                        <input type="number" min="1" max="120" id="rec-interval" name="IntervalCount" class="form-control"
+                               value="1" required />
+                    </div>
+                    <div class="col-md-2">
+                        <label for="rec-next-due" class="form-label">Next Due Date</label>
+                        <input type="date" id="rec-next-due" name="NextDueDate" class="form-control"
+                               value="@today.ToString("yyyy-MM-dd")" required />
+                    </div>
+                    <div class="col-md-2">
+                        <label for="rec-end-date" class="form-label">End Date (opt.)</label>
+                        <input type="date" id="rec-end-date" name="EndDate" class="form-control" />
+                    </div>
+                    <div class="col-md-9">
+                        <label for="rec-notes" class="form-label">Notes (optional)</label>
+                        <input type="text" id="rec-notes" name="Notes" class="form-control"
+                               placeholder="Internal notes" maxlength="1000" />
+                    </div>
+                    <div class="col-md-3 d-flex align-items-end justify-content-md-end">
+                        <button type="submit" class="btn btn-success w-100 w-md-auto">Save Schedule</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Schedules Table -->
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <strong>Schedules</strong>
+        <span class="text-muted small">Automatically creates an Unbilled Expense when due (checked every 6 hours)</span>
+    </div>
+    @if (!Model.Schedules.Any())
+    {
+        <div class="card-body text-muted">
+            No recurring expense schedules found@(globalClientId != 0 ? " for this client" : "").
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        @if (globalClientId == 0)
+                        {
+                            <th>Client</th>
+                        }
+                        <th>Product</th>
+                        <th>Description</th>
+                        <th class="text-end">Amount</th>
+                        <th>Frequency</th>
+                        <th>Next Due</th>
+                        <th>Last Generated</th>
+                        <th>Status</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var s in Model.Schedules)
+                    {
+                        bool isDue = s.IsActive && s.NextDueDate.Date <= today && (!s.EndDate.HasValue || s.NextDueDate.Date <= s.EndDate.Value.Date);
+                        bool isDueSoon = s.IsActive && !isDue && s.NextDueDate.Date <= today.AddDays(30);
+                        int colSpan = globalClientId == 0 ? 9 : 8;
+                        <tr class="@(!s.IsActive ? "table-secondary text-muted" : "")">
+                            @if (globalClientId == 0)
+                            {
+                                <td class="fw-semibold">@(s.Client?.Name ?? "—")</td>
+                            }
+                            <td class="text-nowrap">@(s.Product?.ProductSku ?? "—")</td>
+                            <td>
+                                @s.Description
+                                @if (!string.IsNullOrWhiteSpace(s.Notes))
+                                {
+                                    <div class="small text-muted">@s.Notes</div>
+                                }
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <span class="fw-semibold">$@s.TotalAmount.ToString("N2")</span>
+                                @if (s.Quantity != 1m)
+                                {
+                                    <div class="small text-muted">@s.Quantity.ToString("0.##") &times; $@s.UnitAmount.ToString("N2")</div>
+                                }
+                            </td>
+                            <td class="text-nowrap">@s.FrequencyDisplay</td>
+                            <td class="text-nowrap">
+                                @s.NextDueDate.ToString("yyyy-MM-dd")
+                                @if (isDue)
+                                {
+                                    <span class="badge bg-danger ms-1">Due</span>
+                                }
+                                else if (isDueSoon)
+                                {
+                                    <span class="badge bg-warning text-dark ms-1">Due soon</span>
+                                }
+                                @if (s.EndDate.HasValue)
+                                {
+                                    <div class="small text-muted">Ends @s.EndDate.Value.ToString("yyyy-MM-dd")</div>
+                                }
+                            </td>
+                            <td class="text-nowrap">
+                                @(s.LastGeneratedDate.HasValue ? s.LastGeneratedDate.Value.ToString("yyyy-MM-dd") : "Never")
+                            </td>
+                            <td>
+                                @if (s.IsActive)
+                                {
+                                    <span class="badge bg-success">Active</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary">Paused</span>
+                                }
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <button type="button" class="btn btn-sm btn-outline-secondary"
+                                        data-bs-toggle="collapse" data-bs-target="#edit-rec-@s.RecurringExpenseID">
+                                    Edit
+                                </button>
+                                <form asp-action="ToggleActive" method="post" class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@s.RecurringExpenseID" />
+                                    <button type="submit" class="btn btn-sm @(s.IsActive ? "btn-outline-warning" : "btn-outline-success")">
+                                        @(s.IsActive ? "Pause" : "Resume")
+                                    </button>
+                                </form>
+                                <form asp-action="GenerateNow" method="post" class="d-inline"
+                                      onsubmit="return confirm('Create an unbilled expense for @s.NextDueDate.ToString("yyyy-MM-dd") and advance the next due date?');">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@s.RecurringExpenseID" />
+                                    <button type="submit" class="btn btn-sm btn-outline-primary">Generate Now</button>
+                                </form>
+                                <form asp-action="Delete" method="post" class="d-inline"
+                                      onsubmit="return confirm('Delete this recurring schedule? Past generated expenses will be kept.');">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@s.RecurringExpenseID" />
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                        <tr class="collapse" id="edit-rec-@s.RecurringExpenseID">
+                            <td colspan="@colSpan" class="bg-light">
+                                <form asp-action="Edit" method="post" class="row g-2 align-items-end p-2">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="RecurringExpenseID" value="@s.RecurringExpenseID" />
+                                    <input type="hidden" name="ClientID" value="@s.ClientID" />
+                                    <input type="hidden" name="ProductID" value="@s.ProductID" />
+                                    <input type="hidden" name="IsActive" value="@(s.IsActive ? "true" : "false")" />
+                                    <div class="col-md-3">
+                                        <label class="form-label small mb-1">Description</label>
+                                        <input type="text" name="Description" class="form-control form-control-sm"
+                                               value="@s.Description" maxlength="500" required />
+                                    </div>
+                                    <div class="col-md-1">
+                                        <label class="form-label small mb-1">Unit $</label>
+                                        <input type="number" step="0.01" name="UnitAmount" class="form-control form-control-sm"
+                                               value="@s.UnitAmount.ToString("F2")" required />
+                                    </div>
+                                    <div class="col-md-1">
+                                        <label class="form-label small mb-1">Qty</label>
+                                        <input type="number" step="0.01" min="0.01" name="Quantity" class="form-control form-control-sm"
+                                               value="@s.Quantity.ToString("0.##")" required />
+                                    </div>
+                                    <div class="col-md-2">
+                                        <label class="form-label small mb-1">Frequency</label>
+                                        <select name="Frequency" class="form-select form-select-sm">
+                                            <option value="Yearly" selected="@(s.Frequency == "Yearly")">Yearly</option>
+                                            <option value="Quarterly" selected="@(s.Frequency == "Quarterly")">Quarterly</option>
+                                            <option value="Monthly" selected="@(s.Frequency == "Monthly")">Monthly</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-1">
+                                        <label class="form-label small mb-1">Every</label>
+                                        <input type="number" min="1" max="120" name="IntervalCount" class="form-control form-control-sm"
+                                               value="@s.IntervalCount" required />
+                                    </div>
+                                    <div class="col-md-2">
+                                        <label class="form-label small mb-1">Next Due</label>
+                                        <input type="date" name="NextDueDate" class="form-control form-control-sm"
+                                               value="@s.NextDueDate.ToString("yyyy-MM-dd")" required />
+                                    </div>
+                                    <div class="col-md-2">
+                                        <label class="form-label small mb-1">End Date</label>
+                                        <input type="date" name="EndDate" class="form-control form-control-sm"
+                                               value="@(s.EndDate?.ToString("yyyy-MM-dd"))" />
+                                    </div>
+                                    <div class="col-md-10">
+                                        <label class="form-label small mb-1">Notes</label>
+                                        <input type="text" name="Notes" class="form-control form-control-sm"
+                                               value="@s.Notes" maxlength="1000" />
+                                    </div>
+                                    <div class="col-md-2">
+                                        <button type="submit" class="btn btn-sm btn-success w-100">Save Changes</button>
+                                    </div>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var prodSelect = document.getElementById('rec-product');
+            var descInput = document.getElementById('rec-description');
+            var priceInput = document.getElementById('rec-unit-amount');
+            if (prodSelect && descInput && priceInput) {
+                prodSelect.addEventListener('change', function () {
+                    var opt = prodSelect.options[prodSelect.selectedIndex];
+                    if (!opt || !opt.value) return;
+                    var sku = opt.getAttribute('data-sku') || '';
+                    var name = opt.getAttribute('data-name') || '';
+                    var price = opt.getAttribute('data-price') || '';
+                    if (price) priceInput.value = price;
+                    if (!descInput.value.trim()) {
+                        descInput.value = name ? (sku + ' - ' + name) : sku;
+                    }
+                });
+            }
+        })();
+    </script>
+}

@@ -31,6 +31,7 @@ namespace TaskTracker.Data
         public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }
         public DbSet<PrepaidHourPack> PrepaidHourPacks { get; set; }
         public DbSet<PrepaidStatement> PrepaidStatements { get; set; }
+        public DbSet<RecurringExpense> RecurringExpenses { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -127,6 +128,35 @@ namespace TaskTracker.Data
 
             modelBuilder.Entity<PrepaidStatement>()
                 .HasIndex(s => new { s.ClientID, s.EndDate });
+
+            // RecurringExpense relationships
+            // Use NoAction on Product and Expense -> RecurringExpense FKs to avoid SQL Server multiple cascade paths
+            modelBuilder.Entity<RecurringExpense>()
+                .HasOne(r => r.Client)
+                .WithMany()
+                .HasForeignKey(r => r.ClientID)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<RecurringExpense>()
+                .HasOne(r => r.Product)
+                .WithMany()
+                .HasForeignKey(r => r.ProductID)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            modelBuilder.Entity<RecurringExpense>()
+                .HasIndex(r => new { r.IsActive, r.NextDueDate });
+
+            modelBuilder.Entity<RecurringExpense>()
+                .HasIndex(r => new { r.ClientID, r.IsActive });
+
+            modelBuilder.Entity<Expense>()
+                .HasOne(e => e.RecurringExpense)
+                .WithMany()
+                .HasForeignKey(e => e.RecurringExpenseID)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            modelBuilder.Entity<Expense>()
+                .HasIndex(e => new { e.RecurringExpenseID, e.ExpenseDate });
 
             // Configure Settings entity
             // Seed a default Settings record

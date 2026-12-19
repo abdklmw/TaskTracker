@@ -78,6 +78,10 @@ builder.Services.AddScoped<IInvoiceService, InvoiceService>();
 // Register PrepaidHoursService
 builder.Services.AddScoped<IPrepaidHoursService, PrepaidHoursService>();
 
+// Register RecurringExpenseService and background scheduler
+builder.Services.AddScoped<IRecurringExpenseService, RecurringExpenseService>();
+builder.Services.AddHostedService<RecurringExpenseHostedService>();
+
 // Register TimeEntryService
 builder.Services.AddScoped<TimeEntryService>();
 

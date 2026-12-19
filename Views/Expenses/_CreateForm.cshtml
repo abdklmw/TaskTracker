@@ -72,10 +72,35 @@
                 <input asp-for="TotalAmount" class="form-control total-amount-input" type="number" step="0.01" readonly />
                 <span asp-validation-for="TotalAmount" class="text-danger"></span>
             </div>
+            <div class="col-md-4 d-flex align-items-end">
+                <div class="form-check mb-2">
+                    <input type="checkbox" class="form-check-input" id="expense-make-recurring" name="makeRecurring" value="true" />
+                    <label class="form-check-label" for="expense-make-recurring">Make recurring</label>
+                </div>
+            </div>
+            <div class="col-md-4" id="expense-recurring-freq-wrap" style="display:none;">
+                <label for="expense-recurring-freq" class="form-label">Frequency</label>
+                <select id="expense-recurring-freq" name="recurringFrequency" class="form-select">
+                    <option value="Yearly" selected>Yearly</option>
+                    <option value="Quarterly">Quarterly</option>
+                    <option value="Monthly">Monthly</option>
+                </select>
+            </div>
             <div class="col-md-12">
                 <button type="submit" class="btn btn-success create-btn">Create</button>
                 <button type="button" class="btn btn-secondary cancel-create-btn">Cancel</button>
             </div>
         </div>
     </form>
+    <script>
+        (function () {
+            var cb = document.getElementById('expense-make-recurring');
+            var wrap = document.getElementById('expense-recurring-freq-wrap');
+            if (cb && wrap) {
+                cb.addEventListener('change', function () {
+                    wrap.style.display = cb.checked ? '' : 'none';
+                });
+            }
+        })();
+    </script>
 </div>

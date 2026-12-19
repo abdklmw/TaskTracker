@@ -340,6 +340,9 @@ namespace TaskTracker.Migrations
                     b.Property<decimal>("Quantity")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<int?>("RecurringExpenseID")
+                        .HasColumnType("int");
+
                     b.Property<decimal>("TotalAmount")
                         .HasColumnType("decimal(18,2)");
 
@@ -352,7 +355,72 @@ namespace TaskTracker.Migrations
 
                     b.HasIndex("ProductID");
 
+                    b.HasIndex("RecurringExpenseID", "ExpenseDate");
+
                     b.ToTable("Expenses");
+                });
+
+            modelBuilder.Entity("TaskTracker.Models.Expense.RecurringExpense", b =>
+                {
+                    b.Property<int>("RecurringExpenseID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("RecurringExpenseID"));
+
+                    b.Property<int>("ClientID")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Frequency")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("IntervalCount")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("LastGeneratedDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("NextDueDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("ProductID")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Quantity")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("UnitAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("RecurringExpenseID");
+
+                    b.HasIndex("ProductID");
+
+                    b.HasIndex("ClientID", "IsActive");
+
+                    b.HasIndex("IsActive", "NextDueDate");
+
+                    b.ToTable("RecurringExpenses");
                 });
 
             modelBuilder.Entity("TaskTracker.Models.Invoice.Invoice", b =>
@@ -807,6 +875,32 @@ namespace TaskTracker.Migrations
                         .WithMany()
                         .HasForeignKey("ProductID")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("TaskTracker.Models.Expense.RecurringExpense", "RecurringExpense")
+                        .WithMany()
+                        .HasForeignKey("RecurringExpenseID")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("Client");
+
+                    b.Navigation("Product");
+
+                    b.Navigation("RecurringExpense");
+                });
+
+            modelBuilder.Entity("TaskTracker.Models.Expense.RecurringExpense", b =>
+                {
+                    b.HasOne("TaskTracker.Models.Client.Client", "Client")
+                        .WithMany()
+                        .HasForeignKey("ClientID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("TaskTracker.Models.Product.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductID")
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.Navigation("Client");
