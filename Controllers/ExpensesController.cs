@@ -12,6 +12,7 @@ namespace TaskTracker.Controllers
         private static readonly int[] ValidRecordLimits = { 5, 10, 20, 25, 50, 100, 200, -1 };
 
         private readonly ExpenseService _expenseService;
+        private readonly IRecurringExpenseService _recurringExpenseService;
         private readonly ClientService _clientService;
         private readonly ILogger<ExpensesController> _logger;
         private readonly ProductService _productService;
@@ -19,12 +20,14 @@ namespace TaskTracker.Controllers
 
         public ExpensesController(
             ExpenseService expenseService,
+            IRecurringExpenseService recurringExpenseService,
             ClientService clientService,
             ProductService productService,
             ILogger<ExpensesController> logger,
             IUserPreferenceService preferenceService)
         {
             _expenseService = expenseService;
+            _recurringExpenseService = recurringExpenseService;
             _clientService = clientService;
             _productService = productService;
             _logger = logger;
@@ -156,15 +159,51 @@ namespace TaskTracker.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create([Bind("ClientID,Description,UnitAmount,Quantity,TotalAmount,ProductID,ExpenseDate")] Expense expense)
+        public async Task<IActionResult> Create(
+            [Bind("ClientID,Description,UnitAmount,Quantity,TotalAmount,ProductID,ExpenseDate")] Expense expense,
+            bool makeRecurring = false,
+            string? recurringFrequency = null)
         {
             if (ModelState.IsValid)
             {
+                if (makeRecurring)
+                {
+                    var baseDate = (expense.ExpenseDate ?? DateTime.Today).Date;
+                    var frequency = string.IsNullOrWhiteSpace(recurringFrequency) ? "Yearly" : recurringFrequency;
+                    var nextDue = _recurringExpenseService.CalculateNextDate(baseDate, frequency, 1);
+
+                    var schedule = new RecurringExpense
+                    {
+                        ClientID = expense.ClientID,
+                        ProductID = expense.ProductID,
+                        Description = expense.Description,
+                        UnitAmount = expense.UnitAmount,
+                        Quantity = expense.Quantity,
+                        Frequency = frequency,
+                        IntervalCount = 1,
+                        NextDueDate = nextDue,
+                        LastGeneratedDate = baseDate,
+                        IsActive = true
+                    };
+
+                    var (schedOk, schedErr, createdSchedule) = await _recurringExpenseService.CreateAsync(schedule);
+                    if (schedOk && createdSchedule != null)
+                    {
+                        expense.RecurringExpenseID = createdSchedule.RecurringExpenseID;
+                    }
+                    else
+                    {
+                        _logger.LogWarning("Failed to create recurring schedule for expense: {Error}", schedErr);
+                    }
+                }
+
                 var (success, error) = await _expenseService.CreateExpenseAsync(expense);
                 if (success)
                 {
                     _logger.LogInformation("Expense created, ExpenseID: {ExpenseID}", expense.ExpenseID);
-                    TempData["SuccessMessage"] = "Expense created successfully.";
+                    TempData["SuccessMessage"] = expense.RecurringExpenseID.HasValue
+                        ? "Expense created and recurring schedule set up."
+                        : "Expense created successfully.";
                     return RedirectToAction(nameof(Index));
                 }
                 TempData["ErrorMessage"] = error;

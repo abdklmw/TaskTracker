@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using TaskTracker.Models.Product;
 
@@ -47,5 +47,9 @@ namespace TaskTracker.Models.Expense
         public virtual Product.Product? Product { get; set; }
 
         public virtual Client.Client? Client { get; set; }
+
+        public int? RecurringExpenseID { get; set; }
+
+        public virtual RecurringExpense? RecurringExpense { get; set; }
     }
 }

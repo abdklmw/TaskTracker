@@ -30,6 +30,10 @@
             </div>
             <div class="col-md-2" data-field="Status">
                 <span class="badge @statusBadgeClass">@statusText</span>
+                @if (expense.RecurringExpenseID.HasValue)
+                {
+                    <span class="badge bg-info text-dark ms-1" title="Generated from a recurring schedule">Recurring</span>
+                }
             </div>
             <div class="col-md-2" data-field="UnitAmount">
                 <abbr title="Unit amount">
