@@ -112,7 +112,7 @@ namespace TaskTracker.Models
             <div class='footer'>
             </div>
             </body>
-            </html>";
+            </html>".Replace("\r\n", "\n");
 
         public int SingletonGuard { get; set; } = 0;
     }
